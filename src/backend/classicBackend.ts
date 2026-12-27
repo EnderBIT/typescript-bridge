@@ -359,7 +359,10 @@ export const createClassicBackend = (ts: ClassicTypeScript, currentDirectory: st
         program.getDeclarationDiagnostics(sourceFile),
       ),
       getProgramDiagnostics: whole(() => program.getOptionsDiagnostics()),
-      getGlobalDiagnostics: whole(() => program.getGlobalDiagnostics()),
+      getGlobalDiagnostics: whole(() => [
+        ...program.getOptionsDiagnostics(),
+        ...program.getGlobalDiagnostics(),
+      ]),
       getConfigFileParsingDiagnostics: whole(() => program.getConfigFileParsingDiagnostics()),
       getProject: alive(project),
       dispose,

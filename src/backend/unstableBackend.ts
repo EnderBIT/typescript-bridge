@@ -444,6 +444,12 @@ export const createUnstableBackend = (
         ...incrementalErrors,
       ]
     }
+    // 7.0 repeats its own program diagnostics here, which `programErrors` replaces.
+    const globalTypeErrors = () => {
+      const keyOf = ({ code, text }: Diagnostic) => `${code} ${text}`
+      const repeated = new Set(native.getProgramDiagnostics().map(keyOf))
+      return native.getGlobalDiagnostics().filter((diagnostic) => !repeated.has(keyOf(diagnostic)))
+    }
     const fileNameOf = (file: DocumentIdentifier) => toFileName(file, currentDirectory)
     const sourceFileOf = (file: DocumentIdentifier) => {
       const sourceFile = native.getSourceFile(fileNameOf(file))
@@ -502,7 +508,7 @@ export const createUnstableBackend = (
       // Invalid option values surface as config parsing errors of the generated tsconfig.
       // 7.1 has no config file here and reports them for the program instead.
       getProgramDiagnostics: alive(() => located(programErrors())),
-      getGlobalDiagnostics: alive(() => located(native.getGlobalDiagnostics())),
+      getGlobalDiagnostics: alive(() => located([...programErrors(), ...globalTypeErrors()])),
       getConfigFileParsingDiagnostics: alive(() => []),
       getProject: alive(projectOf),
       dispose,
