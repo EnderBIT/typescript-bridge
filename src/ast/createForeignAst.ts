@@ -13,6 +13,7 @@ import { ModifierFlags } from '../typescript71/enums/modifierFlags.js'
 import type { NodeFlags } from '../typescript71/enums/nodeFlags.js'
 import type { ScriptKind } from '../typescript71/enums/scriptKind.js'
 import { SyntaxKind } from '../typescript71/enums/syntaxKind.js'
+import { commonJsModuleIndicatorOf } from './commonJsModuleIndicatorOf'
 import { toDetachedTree } from './toDetachedTree'
 
 /** A syntax node of another TypeScript version: a classic `ts.Node` or a 7.0 remote node. */
@@ -102,11 +103,7 @@ export type ForeignAstAdapter = {
 }
 
 export type RecordedProperty =
-  | 'imports'
-  | 'moduleAugmentations'
-  | 'ambientModuleNames'
-  | 'externalModuleIndicator'
-  | 'commonJsModuleIndicator'
+  'imports' | 'moduleAugmentations' | 'ambientModuleNames' | 'externalModuleIndicator'
 
 const childPropertyNames = [...new Set(Object.values(childProperties).flat())].filter(
   (name): name is string => name !== undefined,
@@ -409,6 +406,7 @@ export const createForeignAst = (adapter: ForeignAstAdapter) => {
     function (this: Wrapped) {
       return wrapValue(file.recorded(foreignOf(this), property))
     }
+  const commonJsModuleIndicators = new WeakMap<Wrapped, { indicator: Node | undefined }>()
   const sourceFilePrototype = Object.create(nodePrototype, {
     fileName: { get: sourceFileGetter((node) => file.fileName(node)), enumerable: true },
     path: { get: sourceFileGetter((node) => file.path(node)), enumerable: true },
@@ -442,7 +440,16 @@ export const createForeignAst = (adapter: ForeignAstAdapter) => {
       enumerable: true,
     },
     externalModuleIndicator: { get: recorded('externalModuleIndicator'), enumerable: true },
-    commonJsModuleIndicator: { get: recorded('commonJsModuleIndicator'), enumerable: true },
+    commonJsModuleIndicator: {
+      get(this: Wrapped) {
+        const cached = commonJsModuleIndicators.get(this)
+        if (cached !== undefined) return cached.indicator
+        const indicator = commonJsModuleIndicatorOf(this as unknown as SourceFile)
+        commonJsModuleIndicators.set(this, { indicator })
+        return indicator
+      },
+      enumerable: true,
+    },
     spanMap: { value: undefined, enumerable: true },
     getLineStarts: {
       value(this: Wrapped) {

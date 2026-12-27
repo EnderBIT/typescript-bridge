@@ -326,7 +326,7 @@ export const createClassicBackend = (ts: ClassicTypeScript, currentDirectory: st
       })
     const getSourceFile = alive((file: DocumentIdentifier) => {
       const sourceFile = program.getSourceFile(toFileName(file, currentDirectory))
-      // The binder sets `commonJsModuleIndicator`.
+      // The binder sets some node flags, such as `HasImplicitReturn`.
       return sourceFile && ast.wrapSourceFile(bound(sourceFile))
     })
     const wrapped: Program = {
