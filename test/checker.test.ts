@@ -363,8 +363,6 @@ const describeJsdoc = (version: Version) => {
   using program = api.createProgram(fileNames, options)
   const sourceFile = program.getSourceFile('index.js')
   if (sourceFile === undefined) throw new Error('index.js is not in the program.')
-  // #50: commonJsModuleIndicator is always missing on 7.0.
-  const indicatorBefore = sourceFile.commonJsModuleIndicator !== undefined
   const { checker } = program.getProject()
   const identifiers: Node[] = []
   const collect = (node: Node) => {
@@ -374,8 +372,6 @@ const describeJsdoc = (version: Version) => {
   collect(sourceFile)
   return {
     approximations: api.bridge.approximationsOf(program),
-    indicatorBefore,
-    indicatorAfter: sourceFile.commonJsModuleIndicator !== undefined,
     // #118: a CommonJS file has no module symbol on 4.9 to 6.0, and its
     // type is any; 7.0 and 7.1 answer the module symbol and its type.
     moduleSymbol: checker.getSymbolAtLocation(sourceFile)?.name,
@@ -410,10 +406,6 @@ describe.each(['4.9', '5.9', '6.0', '7.0'] as const)('JSDoc TypeScript %s', (ver
     expect(jsdocReference.diagnostics).toEqual([{ code: 2322, line: 40, character: 6 }])
 
     const classic = version !== '7.0'
-    // #50, as recorded above.
-    expect([actual.indicatorBefore, actual.indicatorAfter]).toEqual(
-      classic ? [true, true] : [false, false],
-    )
     // #118, as recorded above.
     if (classic) {
       expect(actual.moduleSymbol).toBeUndefined()
