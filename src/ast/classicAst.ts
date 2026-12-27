@@ -25,6 +25,7 @@ export type ClassicAstTypeScript = {
   ModuleKind: EnumObject
   idText: (identifier: never) => string
   forEachChild: (node: never, visit: (child: never) => void) => void
+  containsParseError: (node: never) => boolean
   getLineStarts: (sourceFile: never) => readonly number[]
 }
 
@@ -53,6 +54,13 @@ export const createClassicAst = (ts: ClassicAstTypeScript) => {
   const nodeFlagsOf = createFlagTranslator(ts.NodeFlags, NodeFlags as unknown as EnumObject, {
     NestedNamespace: '',
   }) as (flags: number) => NodeFlags
+  const flagsOf = (node: ForeignNode) => {
+    const flags = nodeFlagsOf(node.flags) | (node.jsDoc?.length ? NodeFlags.HasJSDoc : 0)
+    // Only the classic binder looks for the implicit return of a static block.
+    return syntaxKindOf(node.kind) === SyntaxKind.ClassStaticBlockDeclaration
+      ? flags & ~NodeFlags.HasImplicitReturn
+      : flags
+  }
   const tokenFlagsOf = ts.TokenFlags
     ? createFlagTranslator(ts.TokenFlags, TokenFlags as unknown as EnumObject)
     : () => 0
@@ -92,6 +100,18 @@ export const createClassicAst = (ts: ClassicAstTypeScript) => {
     synthesizedFlags.set(node, flags)
     return node
   }
+  const synthesizeText = (
+    range: { pos: number; end: number },
+    parent: ForeignNode,
+    text: unknown,
+  ) =>
+    synthesize(
+      SyntaxKind.JSDocText,
+      range,
+      parent,
+      { text },
+      nodeFlagsOf(parent.flags) & (NodeFlags.JSDoc | NodeFlags.JavaScriptFile),
+    )
   const synthesizedArray = (nodes: readonly ForeignNode[], pos: number, end: number) =>
     Object.assign([...nodes], { pos, end })
 
@@ -129,11 +149,7 @@ export const createClassicAst = (ts: ClassicAstTypeScript) => {
       const tags = node.tags as readonly ForeignNode[] | undefined
       const range = { pos: node.pos, end: tags?.[0]?.pos ?? node.end - 2 }
       const text = node.comment as string | undefined
-      return synthesizedArray(
-        text ? [synthesize(SyntaxKind.JSDocText, range, node, { text })] : [],
-        range.pos,
-        range.end,
-      )
+      return synthesizedArray(text ? [synthesizeText(range, node, text)] : [], range.pos, range.end)
     })
 
   const skipCharacters = (text: string, start: number, characters: string) => {
@@ -176,11 +192,7 @@ export const createClassicAst = (ts: ClassicAstTypeScript) => {
         }),
       )
       const range = { pos: tagCommentPos(node, kind, lastChildEnd), end: node.end }
-      return synthesizedArray(
-        [synthesize(SyntaxKind.JSDocText, range, node, { text: node.comment })],
-        range.pos,
-        range.end,
-      )
+      return synthesizedArray([synthesizeText(range, node, node.comment)], range.pos, range.end)
     })
 
   // TypeScript 4.9 parses `<a:b>` as one identifier named `a:b`, which later versions
@@ -449,7 +461,7 @@ export const createClassicAst = (ts: ClassicAstTypeScript) => {
 
   const adapter: ForeignAstAdapter = {
     kindOf: (node) => synthesizedKinds.get(node) ?? syntaxKindOf(node.kind),
-    nodeFlagsOf: (node) => synthesizedFlags.get(node) ?? nodeFlagsOf(node.flags),
+    nodeFlagsOf: (node) => synthesizedFlags.get(node) ?? flagsOf(node),
     posOf,
     childOf,
     dataOf,
@@ -492,8 +504,17 @@ export const createClassicAst = (ts: ClassicAstTypeScript) => {
     }
   }
 
+  // Classic TypeScript marks the ancestors of a node with a syntax error only when it asks
+  // for them, and stops at the first child that has one.
+  const markErrors = (node: ClassicNode) => {
+    ts.forEachChild(node as never, markErrors)
+    ts.containsParseError(node as never)
+  }
+
   return {
     ...ast,
+    /** Completes the error flags of a file with syntax errors, before any of its nodes is wrapped. */
+    markErrors,
     wrapSourceFile: (sourceFile: ForeignNode) => {
       const statements = (sourceFile as ClassicNode).statements as readonly ClassicNode[]
       const endOfFile = (sourceFile as ClassicNode).endOfFileToken as ClassicNode

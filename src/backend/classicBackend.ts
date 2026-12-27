@@ -394,6 +394,9 @@ export const createClassicBackend = (ts: ClassicTypeScript, currentDirectory: st
       options: classicOptions,
       host,
     })
+    for (const sourceFile of program.getSourceFiles()) {
+      if (sourceFile.parseDiagnostics.length > 0) ast.markErrors(sourceFile)
+    }
     return {
       program: wrapProgram(program, fromClassicOptions(classicOptions)),
       approximations: [
