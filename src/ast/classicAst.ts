@@ -136,22 +136,46 @@ export const createClassicAst = (ts: ClassicAstTypeScript) => {
       )
     })
 
+  const skipCharacters = (text: string, start: number, characters: string) => {
+    let pos = start
+    while (pos < text.length && characters.includes(text.charAt(pos))) pos += 1
+    return pos
+  }
+
+  // 7.1 starts a tag comment after the spaces that follow the tag, except for `@see`, where it
+  // starts right after the referenced name, and for tags with a class, where it starts right
+  // after the class or the brace that closes it.
+  const tagCommentPos = (node: ClassicNode, kind: SyntaxKind, lastChildEnd: number) => {
+    const text = textOf(node)
+    switch (kind) {
+      case SyntaxKind.JSDocSeeTag:
+        return lastChildEnd
+      case SyntaxKind.JSDocImplementsTag:
+      case SyntaxKind.JSDocAugmentsTag: {
+        const tagName = node.tagName as ForeignNode
+        const className = node.class as ForeignNode
+        if (!text.slice(tagName.end, className.pos).includes('{')) return lastChildEnd
+        const pos = skipCharacters(text, lastChildEnd, ' \t\r\n')
+        return text[pos] === '}' ? pos + 1 : pos
+      }
+      default:
+        return skipCharacters(text, lastChildEnd, ' \t')
+    }
+  }
+
   const jsDocTagComment = (node: ClassicNode, kind: SyntaxKind) =>
     synthesizedChild(node, 'comment', () => {
       if (typeof node.comment !== 'string') return node.comment
       const lastChildEnd = Math.max(
         ...(childProperties[kind] ?? []).map((property) => {
           const child =
-            property === 'comment' || property === undefined ? undefined : node[property]
+            property === 'comment' || property === undefined
+              ? undefined
+              : ownChildOf(node, kind, property)
           return typeof child === 'object' && child !== null ? (child as ForeignNode).end : -1
         }),
       )
-      // 7.1 starts a tag comment after the spaces that follow the tag, except for `@see`,
-      // where it starts right after the referenced name.
-      const text = textOf(node)
-      let pos = lastChildEnd
-      if (kind !== SyntaxKind.JSDocSeeTag) while (text[pos] === ' ' || text[pos] === '\t') pos += 1
-      const range = { pos, end: node.end }
+      const range = { pos: tagCommentPos(node, kind, lastChildEnd), end: node.end }
       return synthesizedArray(
         [synthesize(SyntaxKind.JSDocText, range, node, { text: node.comment })],
         range.pos,
