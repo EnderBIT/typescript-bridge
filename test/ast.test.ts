@@ -351,6 +351,48 @@ describe.each(olderVersions)('TypeScript %s', (version) => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it('starts the comment of JSDoc implements and extends tags after the class', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tsb-jsdoc-class-comment-'))
+    const tags = [
+      '@augments Base<string> comment',
+      '@augments Base   comment',
+      '@extends Base\n * comment',
+      '@implements {Shape} comment',
+      '@implements {Shape}comment',
+      '@implements {Shape<{ a: 1 }>}   comment',
+      '@extends {ns.Base}\n * comment',
+      '@extends {Base comment',
+      '@extends Base} comment',
+      '@extends {} comment',
+      '@extends {Base} see {@link Other} there',
+      '@extends {Base}',
+    ]
+    try {
+      writeFileSync(
+        join(dir, 'jsdoc.js'),
+        tags.map((tag, index) => `/**\n * ${tag}\n */\nclass Impl${index} {}\n`).join(''),
+      )
+      const commentsOf = (version: string) => {
+        using api = new API({ cwd: dir, typescript: `typescript-${version}` })
+        using program = api.createProgram(['jsdoc.js'], { noLib: true, allowJs: true })
+        const sourceFile = program.getSourceFile('jsdoc.js') as SourceFile
+        return sourceFile.statements.map((statement, index) => {
+          const comment = statement.jsDoc?.[0]?.tags?.[0]?.comment
+          return {
+            tag: tags[index],
+            range: comment && [comment.pos, comment.end],
+            parts: comment?.map(({ kind, pos, end, text }) => [SyntaxKind[kind], pos, end, text]),
+          }
+        })
+      }
+      const expected = commentsOf('7.1')
+      expect(expected.filter(({ parts }) => parts !== undefined)).toHaveLength(tags.length - 1)
+      expect(commentsOf(version)).toEqual(expected)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 // JavaScript with JSDoc types (part of #92). The full tree cannot match
