@@ -107,6 +107,8 @@ visit(program.getSourceFile('index.ts')!)
 
 The checker has every query method of 7.1's checker. A method the installed TypeScript cannot answer throws an `UnavailableError`, and `api.bridge.capability('checker.<method>')` reports it as `unavailable` beforehand.
 
+The parser and the checker are those of the installed TypeScript, so a few answers differ between versions. [Known differences](./docs/known-differences.md) lists them.
+
 ### Asynchronous API
 
 `typescript-bridge/async` has the shape of TypeScript 7.1's `typescript/async`: the API, program and checker methods return Promises. It runs the synchronous API underneath, so each call still blocks while TypeScript works. Methods of symbols and types answer synchronously.
