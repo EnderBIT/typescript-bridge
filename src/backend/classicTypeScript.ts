@@ -120,6 +120,7 @@ export type ClassicSourceFile = ForeignNode & {
   getSourceFile: () => ClassicSourceFile
   /** Set once the file is bound. */
   bindDiagnostics: readonly ClassicDiagnostic[]
+  parseDiagnostics: readonly unknown[]
 }
 
 export type ClassicMessageChain = {

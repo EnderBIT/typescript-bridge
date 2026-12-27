@@ -475,9 +475,7 @@ describe.each(olderVersions)('JSDoc TypeScript %s', (version) => {
       // Parameter tag children are visited in source order, as in 7.1.
       expect(actual.parameterTags).toEqual(expected.parameterTags)
       expect(expected.parameterTags.length).toBeGreaterThan(0)
-      // #51: 4.9 to 6.0 have no HasJSDoc flag, so it is always missing
-      // there; 7.0 matches 7.1.
-      expect(actual.hasJSDoc).toEqual(version === '7.0' ? expected.hasJSDoc : [])
+      expect(actual.hasJSDoc).toEqual(expected.hasJSDoc)
       expect(expected.hasJSDoc.length).toBeGreaterThan(0)
     } finally {
       expected.api.close()
