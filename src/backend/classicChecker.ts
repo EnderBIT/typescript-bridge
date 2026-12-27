@@ -213,6 +213,7 @@ export type ClassicCheckerTypeScript = {
     stopAfterLineBreak: boolean,
     stopAtComments: boolean,
   ) => number
+  createTextWriter: (newLine: string) => object
   getJSDocTags: (node: ClassicNode) => readonly ClassicNode[]
   getJSDocParameterTags: (node: ClassicNode) => readonly ClassicNode[]
   getJSDocTypeParameterTags: (node: ClassicNode) => readonly ClassicNode[]
@@ -708,6 +709,25 @@ export const createClassicChecker = (
       // TypeScript itself takes the element type of what a tuple repeats, not that type as it is.
       const type = restType()
       return (type && methods.getIndexTypeOfType(type, IndexKind.Number)) ?? methods.getAnyType()
+    },
+    // `typeToString` and `signatureToString` write to a text without line breaks, which
+    // `MultilineObjectLiterals` asks for.
+    typeToString: (type, enclosingDeclaration, flags) =>
+      classic('writeType')(
+        types.unwrap(type),
+        enclosingDeclaration && ast.unwrap(enclosingDeclaration),
+        flags && toClassicTypeFormatFlags(flags),
+        ts.createTextWriter('\n'),
+      ) as string,
+    signatureToString: (signature, enclosingDeclaration, flags) => {
+      const callSignature = undefined
+      return classic('writeSignature')(
+        signatures.unwrap(signature),
+        enclosingDeclaration && ast.unwrap(enclosingDeclaration),
+        flags && toClassicTypeFormatFlags(flags),
+        callSignature,
+        ts.createTextWriter('\n'),
+      ) as string
     },
     typePredicateToString: (predicate, enclosingDeclaration, flags) =>
       classic('typePredicateToString')(
