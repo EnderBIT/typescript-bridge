@@ -1,14 +1,21 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type {
+  API as API71,
+  APIOptions as APIOptions71,
   Checker as Checker71,
   IndexInfo as IndexInfo71,
+  NodeHandle as NodeHandle71,
+  ParsedCommandLine as ParsedCommandLine71,
+  Program as Program71,
+  Project as Project71,
   RawCompilerOptions,
   Signature as Signature71,
   Symbol as Symbol71,
   Type as Type71,
   TypePredicate as TypePredicate71,
 } from 'typescript-7.1/sync'
+import * as sync71 from 'typescript-7.1/sync'
 import {
   DiagnosticCategory,
   JsxEmit,
@@ -21,6 +28,7 @@ import {
   ScriptTarget,
 } from 'typescript-7.1/sync'
 import { expect, expectTypeOf, it } from 'vitest'
+import * as ast from '../src/ast'
 import * as asyncBridge from '../src/async'
 import type {
   Checker,
@@ -52,6 +60,94 @@ it('declares only members that TypeScript 7.1 checker objects have', () => {
   expectTypeOf<Exclude<keyof Signature, keyof Signature71>>().toEqualTypeOf<never>()
   expectTypeOf<Exclude<keyof IndexInfo, keyof IndexInfo71>>().toEqualTypeOf<never>()
   expectTypeOf<Exclude<keyof TypePredicate, keyof TypePredicate71>>().toEqualTypeOf<never>()
+})
+
+// What 7.1 has and the bridge does not. A member that a new 7.1 release adds fails here until the
+// bridge has it or it joins the list; a member that the bridge gains has to leave the list.
+it('lists the members of TypeScript 7.1 that the bridge lacks', () => {
+  expectTypeOf<Exclude<keyof API71, keyof bridge.API>>().toEqualTypeOf<
+    | 'printer'
+    | 'debug'
+    | 'getSymbol'
+    | 'batch'
+    | 'createSourceFile'
+    | 'createSourceFileFromFile'
+    | 'retainSourceFile'
+    | 'transpileModule'
+    | 'transpileModuleFromFile'
+    | 'transpileDeclaration'
+    | 'transpileDeclarationFromFile'
+    | 'createSnapshot'
+    | 'getCurrentLanguageServerSnapshot'
+    | 'createModuleResolver'
+    | 'clearSourceFileCache'
+    | 'runWithTemporaryFileUpdate'
+    | 'getTimingInfo'
+    | 'resetTimingInfo'
+  >()
+  expectTypeOf<Exclude<keyof APIOptions71, keyof bridge.APIOptions>>().toEqualTypeOf<
+    'fs' | 'maxResponseBytesPerPage' | 'collectTiming'
+  >()
+  expectTypeOf<
+    Exclude<keyof ParsedCommandLine71, keyof bridge.ParsedCommandLine>
+  >().toEqualTypeOf<'buildOptions'>()
+  expectTypeOf<Exclude<keyof Project71, keyof bridge.Project>>().toEqualTypeOf<
+    'id' | 'dirty' | 'parsedCommandLine' | 'languageService' | 'dispose'
+  >()
+  expectTypeOf<Exclude<keyof Program71, keyof bridge.Program>>().toEqualTypeOf<
+    | 'id'
+    | 'getStatistics'
+    | 'getResolvedModule'
+    | 'getModeForUsageLocation'
+    | 'getModeForResolutionAtIndex'
+    | 'getResolvedModuleFromModuleSpecifier'
+    | 'getResolvedTypeReferenceDirective'
+    | 'getResolvedTypeReferenceDirectiveFromTypeReferenceDirective'
+    | 'getSourceFileMetadata'
+    | 'getSourceFileMetadataByPath'
+    | 'emit'
+    | 'emitToString'
+    | 'getJavaScriptEmit'
+    | 'getDeclarationEmit'
+  >()
+  expectTypeOf<Exclude<keyof Checker71, keyof Checker>>().toEqualTypeOf<'dispose'>()
+  expectTypeOf<Exclude<keyof NodeHandle71, keyof bridge.NodeHandle>>().toEqualTypeOf<
+    'index' | 'sourceFileId'
+  >()
+  expectTypeOf<Exclude<keyof Symbol71, keyof CheckerSymbol>>().toEqualTypeOf<'checkFlags'>()
+  expectTypeOf<Exclude<keyof Signature71, keyof Signature>>().toEqualTypeOf<
+    'typeParameters' | 'parameters' | 'thisParameter' | 'target'
+  >()
+  expectTypeOf<Exclude<keyof Type71, keyof Type>>().toEqualTypeOf<never>()
+  expectTypeOf<Exclude<keyof IndexInfo71, keyof IndexInfo>>().toEqualTypeOf<never>()
+  expectTypeOf<Exclude<keyof TypePredicate71, keyof TypePredicate>>().toEqualTypeOf<never>()
+})
+
+it('lists the values of TypeScript 7.1 that the bridge does not export', () => {
+  const missing = Object.keys(sync71).filter((name) => !(name in bridge) && !(name in ast))
+  expect(missing.sort()).toEqual([
+    'BuildOrchestrator',
+    'Checker',
+    'CompletionItemKind',
+    'DebugHandlers',
+    'EmitFlags',
+    'EmitOnly',
+    'LanguageService',
+    'ModuleResolver',
+    'NodeHandle',
+    'Printer',
+    'Program',
+    'Project',
+    'RetainedSourceFile',
+    'Signature',
+    'Snapshot',
+    'Symbol',
+    'SymbolOwnerKind',
+    'all',
+    'defer',
+    'getSymbol',
+    'isRemoteNode',
+  ])
 })
 
 it('uses the defaults that the TypeScript 7.1 tsconfig schema declares', () => {
