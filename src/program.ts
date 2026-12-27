@@ -53,6 +53,7 @@ export type Program = {
   getDeclarationDiagnostics: FileDiagnostics
   /** Diagnostics for the program as a whole, such as invalid compiler option combinations. */
   getProgramDiagnostics: () => readonly Diagnostic[]
+  /** The program diagnostics, followed by those about global types, such as a missing `Array`. */
   getGlobalDiagnostics: () => readonly Diagnostic[]
   getConfigFileParsingDiagnostics: () => readonly Diagnostic[]
   /** The program with its type checker. The checker's methods throw once the program is disposed. */

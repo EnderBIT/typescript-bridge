@@ -79,6 +79,37 @@ describe('Program', () => {
   })
 })
 
+describe.each([
+  { problem: 'an option that needs another one', options: { declarationMap: true } },
+  { problem: 'a missing root file', files: ['a.ts', 'missing.ts'] },
+  { problem: 'paths that are not relative', options: { paths: { a: ['b'] } } },
+  { problem: 'incremental without a tsconfig', options: { incremental: true } },
+  { problem: 'missing global types', options: { noLib: true, declarationMap: true } },
+])('getGlobalDiagnostics with $problem', ({ files = ['a.ts'], options }) => {
+  const codesOf = (version: Version) => {
+    using api = openAPI(version)
+    using program = api.createProgram(files, { types: [], ...options })
+    const codes = (diagnostics: readonly Diagnostic[]) => diagnostics.map(({ code }) => code)
+    return {
+      program: codes(program.getProgramDiagnostics()),
+      global: codes(program.getGlobalDiagnostics()),
+    }
+  }
+  const expected = codesOf('7.1')
+
+  it('starts with the program diagnostics on TypeScript 7.1', () => {
+    expect(expected.program).not.toEqual([])
+    expect(expected.global.slice(0, expected.program.length)).toEqual(expected.program)
+  })
+
+  it.each(versions.filter((version) => version !== '7.1'))(
+    'reports the same codes on TypeScript %s',
+    (version) => {
+      expect(codesOf(version)).toEqual(expected)
+    },
+  )
+})
+
 describe('features', () => {
   it('exports the feature list from the sync and async entry points', () => {
     expect(features).toContain('getSourceFile')
