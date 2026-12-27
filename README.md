@@ -105,6 +105,13 @@ const visit = (node: Node) => {
 visit(program.getSourceFile('index.ts')!)
 ```
 
+To read a single file without a program, `api.createSourceFile(fileName, text)` parses text and `api.createSourceFileFromFile(file)` reads it from disk. The `sourceFile` of the result stays readable after `dispose()`:
+
+```ts
+using file = api.createSourceFile('button.tsx', 'export const Button = () => <button />')
+visit(file.sourceFile)
+```
+
 The checker has every query method of 7.1's checker. A method the installed TypeScript cannot answer throws an `UnavailableError`, and `api.bridge.capability('checker.<method>')` reports it as `unavailable` beforehand.
 
 The parser and the checker are those of the installed TypeScript, so a few answers differ between versions. [Known differences](./docs/known-differences.md) lists them.

@@ -30,6 +30,11 @@ Options that the installed version cannot take are not listed here. The bridge r
 | --- | --- | --- |
 | `NodeFlags.ContainsThis` | 4.9 to 5.9 | Missing on functions and class members that use `this`. |
 | `NodeFlags.HasJSDoc` in TypeScript files | 4.9 to 6.0 | Missing when the comment is on the same line as the token before it, as in `{ /** a */ b: 1 }`. |
+| `NodeFlags.Unreachable` | 4.9 to 5.9 | Missing on statements after a `return` or `throw`. |
+| Declaration files for other extensions, such as `style.d.css.ts` | 4.9 | Parsed as an ordinary TypeScript file. |
+| Text that starts with a number such as `.5` | 7.0, 7.1 | `getSourceFile` and `createSourceFile` throw a panic of TypeScript itself. |
+| `createSourceFile` with a declaration file name and a `scriptKind` other than `TS` | 7.0 | The file does not count as a declaration file. |
+| Half of a surrogate pair in the text given to `createSourceFile` | 7.0, 7.1 | 7.0 reads it as U+FFFD. 7.1 throws an error. |
 | `commonJsModuleIndicator` | 4.9 to 7.0 | Missing when the only export has a parenthesized key, as in `exports[("a")] = 1`. |
 
 ## Checker

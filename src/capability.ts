@@ -13,6 +13,8 @@ export type Capability = 'native' | 'emulated' | 'unavailable'
 
 const programFeatures = [
   'createProgram',
+  'createSourceFile',
+  'createSourceFileFromFile',
   'parseConfigFile',
   'readConfigFile',
   'parseConfigFileTextToJson',
@@ -76,6 +78,8 @@ const classicCapability = (feature: ProgramFeature): Capability => {
     case 'getTsBuildInfoEmitOutputFilePath':
     case 'getDefaultFormatCodeSettings':
     // The AST and checker are wrapped into the 7.1 shape.
+    case 'createSourceFile':
+    case 'createSourceFileFromFile':
     case 'getSourceFile':
     case 'getProject':
       return 'emulated'
@@ -105,6 +109,9 @@ const unstableCapability = (feature: ProgramFeature): Capability => {
     // The AST and checker are wrapped into the 7.1 shape.
     case 'getSourceFile':
     case 'getProject':
+    // Parsed as an in-memory file of a program of its own.
+    case 'createSourceFile':
+    case 'createSourceFileFromFile':
       return 'emulated'
     case 'parseCommandLine':
       return 'unavailable'

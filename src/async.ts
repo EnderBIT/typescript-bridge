@@ -6,6 +6,7 @@ export type {
   AsyncChecker as Checker,
   AsyncProgram as Program,
   AsyncProject as Project,
+  AsyncRetainedSourceFile as RetainedSourceFile,
 } from './asyncApi'
 export { API } from './asyncApi'
 export type { BackendInfo, BackendKind } from './backend/loadBackend'
@@ -73,6 +74,7 @@ export type {
   ReadConfigFileResponse,
   TypeAcquisition,
 } from './program'
+export type { CreateSourceFileOptions } from './retainedSourceFile'
 export {
   isBigIntLiteralType,
   isBooleanLiteralType,

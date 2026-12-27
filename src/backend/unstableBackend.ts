@@ -15,6 +15,7 @@ import { createProgramHelpers } from '../createProgramHelpers'
 import type { Diagnostic } from '../diagnostic'
 import { createDisposeGuard } from '../disposeGuard'
 import { disposeSymbol } from '../disposeSymbol'
+import { extensionToParseAs } from '../extensionToParseAs'
 import { guardChecker } from '../guardChecker'
 import { hasCaseSensitiveFileNames } from '../hasCaseSensitiveFileNames'
 import { jsonValueOf } from '../jsonValueOf'
@@ -30,8 +31,10 @@ import type {
   ReadConfigFileResponse,
 } from '../program'
 import { rejectedOptionsError, wrongOptionType } from '../rejectedOptionsError'
+import { retainedInProcess } from '../retainedSourceFile'
 import { toFileName } from '../toFileName'
 import type { SourceFile } from '../typescript71/dist/ast/ast'
+import type { ScriptKind } from '../typescript71/enums/scriptKind.js'
 import { unhonoredApproximations } from '../unhonoredApproximations'
 import { withoutUndefined } from '../withoutUndefined'
 import { createUnstableEnumReader } from './createUnstableEnumReader'
@@ -46,7 +49,7 @@ import {
 
 type FileDiagnostics = (file?: string) => readonly Diagnostic[]
 
-type FileChanges = { changed: string[] } | { invalidateAll: true }
+type FileChanges = { changed: string[] } | { deleted: string[] } | { invalidateAll: true }
 
 /** The members of `typescript/unstable/sync` (TypeScript 7.0) that the unstable backend uses. */
 export type UnstableTypeScript = UnstableCheckerModule & {
@@ -116,6 +119,8 @@ const notJsonCodes = [
   1328, // Property value can only be string literal, numeric literal, ...
 ]
 
+const toWellFormed = (text: string) => text.replace(/\p{Surrogate}/gu, '\uFFFD')
+
 const circularityError = (chain: readonly string[]) =>
   configError(18000, `Circularity detected while resolving configuration: ${chain.join(' -> ')}`)
 const unreadableFileError = (fileName: string) =>
@@ -167,7 +172,9 @@ export const createUnstableBackend = (
       readFile: (fileName) => {
         recordJsonFile(fileName)
         for (const listener of readListeners) listener(fileName)
-        return virtualConfigs.get(fileName)
+        const text = virtualConfigs.get(fileName)
+        // Half of a surrogate pair ends the compiler process.
+        return text === undefined ? undefined : toWellFormed(text)
       },
       fileExists: (fileName) => {
         recordJsonFile(fileName)
@@ -292,6 +299,44 @@ export const createUnstableBackend = (
     } finally {
       virtualConfigs.delete(jsonName)
       virtualConfigs.delete(configName)
+    }
+  }
+
+  // Under a name of its own, since 7.0 would keep the text for a later program with a file of
+  // the real name, and refuses names with an unknown extension.
+  const createSourceFile = (fileName: string, sourceText: string, scriptKind: ScriptKind) => {
+    const configName = nextConfigName()
+    const extension = extensionToParseAs(fileName, scriptKind)
+    const virtualName = configName.replace(/\.tsconfig\.json$/, () => extension)
+    const compilerOptions = {
+      allowJs: true,
+      module: 'esnext',
+      moduleDetection: 'legacy',
+      noLib: true,
+      noResolve: true,
+      resolveJsonModule: true,
+      types: [],
+    }
+    virtualConfigs.set(virtualName, sourceText)
+    virtualConfigs.set(configName, JSON.stringify({ compilerOptions, files: [virtualName] }))
+    try {
+      const {
+        snapshot,
+        projects: [{ program }],
+      } = openProjects([configName], { changed: [] })
+      try {
+        const sourceFile = program.getSourceFile(virtualName)
+        if (sourceFile === undefined) throw new Error(`TypeScript 7.0 did not parse ${fileName}.`)
+        const path = helpers.getCanonicalFileName(fileName)
+        return retainedInProcess(ast.wrapSourceFileAs(sourceFile, fileName, path))
+      } finally {
+        snapshot.dispose()
+      }
+    } finally {
+      virtualConfigs.delete(virtualName)
+      virtualConfigs.delete(configName)
+      // 7.0 keeps the text of every file it read until it hears that the file is gone.
+      api.updateSnapshot({ fileChanges: { deleted: [virtualName, configName] } }).dispose()
     }
   }
   const readRawConfig = createUnstableRawConfigReader(
@@ -623,6 +668,7 @@ export const createUnstableBackend = (
 
   return {
     createProgram,
+    createSourceFile,
     ...helpers,
     parseConfigFile: (file: DocumentIdentifier) => parseConfig(toFileName(file, currentDirectory)),
     readConfigFile,

@@ -70,6 +70,7 @@ export type {
   ReadConfigFileResponse,
   TypeAcquisition,
 } from './program'
+export type { CreateSourceFileOptions, RetainedSourceFile } from './retainedSourceFile'
 export {
   isBigIntLiteralType,
   isBooleanLiteralType,

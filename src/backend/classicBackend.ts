@@ -30,9 +30,11 @@ import type {
   ReadConfigFileResponse,
 } from '../program'
 import { rejectedOptionsError, wrongOptionType } from '../rejectedOptionsError'
+import { retainedInProcess } from '../retainedSourceFile'
 import { toFileName } from '../toFileName'
 import { toPlainJson } from '../toPlainJson'
 import type { SourceFile } from '../typescript71/dist/ast/ast'
+import type { ScriptKind } from '../typescript71/enums/scriptKind.js'
 import { withoutUndefined } from '../withoutUndefined'
 import { classicCheckerCapability, createClassicChecker } from './classicChecker'
 import type {
@@ -464,6 +466,35 @@ export const createClassicBackend = (ts: ClassicTypeScript, currentDirectory: st
     }
   }
 
+  const createSourceFile = (fileName: string, sourceText: string, scriptKind: ScriptKind) => {
+    const latest = ts.ScriptTarget.Latest as number
+    const sourceFile = ts.createSourceFile(fileName, sourceText, latest, true, scriptKind)
+    // A program fills in the path and the imports of its files. This one looks at nothing else,
+    // with the options that `transpileModule` also uses.
+    const options = {
+      allowJs: true,
+      allowNonTsExtensions: true,
+      noLib: true,
+      noResolve: true,
+      resolveJsonModule: true,
+      types: [],
+    }
+    ts.createProgram({
+      rootNames: [fileName],
+      options,
+      host: {
+        ...ts.createCompilerHost(options),
+        getCurrentDirectory: () => currentDirectory,
+        getSourceFile: () => sourceFile,
+        fileExists: () => false,
+        directoryExists: () => false,
+      },
+    })
+    if (sourceFile.parseDiagnostics.length > 0) ast.markErrors(sourceFile)
+    ts.bindSourceFile(sourceFile, options)
+    return retainedInProcess(ast.wrapSourceFile(sourceFile))
+  }
+
   const configDiagnostics = (
     options: ClassicCompilerOptions,
     errors: readonly ClassicDiagnostic[],
@@ -575,6 +606,7 @@ export const createClassicBackend = (ts: ClassicTypeScript, currentDirectory: st
 
   return {
     createProgram,
+    createSourceFile,
     ...helpers,
     parseConfigFile,
     readConfigFile: (file: DocumentIdentifier) =>
