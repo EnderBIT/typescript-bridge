@@ -284,6 +284,7 @@ export const createClassicBackend = (ts: ClassicTypeScript, currentDirectory: st
     currentDirectory,
   )
   const defaultLibFiles = new Map<string, ClassicSourceFile>()
+  let defaultLibBucket: string | undefined
 
   const wrapProgram = (program: ClassicProgram, compiledOptions: CompilerOptions): Program => {
     const guard = createDisposeGuard('program')
@@ -403,6 +404,10 @@ export const createClassicBackend = (ts: ClassicTypeScript, currentDirectory: st
     let defaultLibDirectory = helpers.getCanonicalFileName(defaultLibLocation.replaceAll('\\', '/'))
     while (defaultLibDirectory.endsWith('/')) defaultLibDirectory = defaultLibDirectory.slice(0, -1)
     const bucket = documentRegistry.getKeyForCompilationSettings(classicOptions)
+    // Keep only the latest key's files, so the cache cannot grow without a limit while the
+    // API stays open. Live programs keep their own files, so clearing does not affect them.
+    if (bucket !== defaultLibBucket) defaultLibFiles.clear()
+    defaultLibBucket = bucket
     const { getSourceFile } = host
     host.getSourceFile = (fileName, languageVersionOrOptions, onError, shouldCreateNew) => {
       const name = helpers.getCanonicalFileName(fileName.replaceAll('\\', '/'))

@@ -226,4 +226,17 @@ describe.each(versions)('classic lib cache on TypeScript %s', (version) => {
     using after = api.createProgram(roots, options)
     expect(after.getSemanticDiagnostics().map(({ code }) => code)).toEqual([])
   })
+
+  it('keeps only the latest key, so returning to an earlier key reads lib files again', () => {
+    const first: CompilerOptions = { target: ScriptTarget.ES2015, skipLibCheck: true }
+    const other: CompilerOptions = { target: ScriptTarget.ES2022, skipLibCheck: true }
+    const reads = countLibEs5Reads(version, () => {
+      using api = openAPI()
+      api.createProgram(['a.ts'], first).dispose()
+      api.createProgram(['a.ts'], first).dispose()
+      api.createProgram(['a.ts'], other).dispose()
+      api.createProgram(['a.ts'], first).dispose()
+    })
+    expect(reads).toBe(3)
+  })
 })
