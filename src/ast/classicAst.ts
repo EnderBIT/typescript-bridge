@@ -220,8 +220,14 @@ export const createClassicAst = (ts: ClassicAstTypeScript) => {
 
   // 7.1 starts a node's first JSDoc comment where the node starts, and each later one
   // where the previous one ends, so the comments cover the node's leading trivia.
+  // It starts the type literal of a `@typedef` at its first tag, not after the name of the typedef.
   const posOf = (node: ForeignNode) => {
-    if (syntaxKindOf(node.kind) !== SyntaxKind.JSDoc || node.parent === undefined) return node.pos
+    const kind = syntaxKindOf(node.kind)
+    if (kind === SyntaxKind.JSDocTypeLiteral) {
+      const tags = (node as ClassicNode).jsDocPropertyTags as readonly ForeignNode[] | undefined
+      return tags?.[0]?.pos ?? node.pos
+    }
+    if (kind !== SyntaxKind.JSDoc || node.parent === undefined) return node.pos
     const siblings = (node.parent as ClassicNode).jsDoc as readonly ForeignNode[] | undefined
     const index = siblings?.indexOf(node) ?? -1
     if (index === -1) return node.pos
