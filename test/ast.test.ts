@@ -203,24 +203,14 @@ describe.each(olderVersions)('TypeScript %s', (version) => {
         const expected = expectedPropertyTags(file, () => summaryOf('7.1', file))
         const actual = summaryOf(version, file)
         expect(expected.children).toEqual(['x: {number}', 'y: {string}'])
-        if (version === '7.0') {
-          // #49: 7.0 returns only the first property tag of a type
-          // literal; that difference is not fixed here.
-          expect(actual.children).toEqual(['x: {number}'])
-          expect(actual.visited).toEqual(actual.children)
-          expect(actual.childCount).toBe(1)
-          expect(actual.childAt).toEqual(['x: {number}', undefined])
-          expect(actual.direct).toEqual(['x: {number}'])
-        } else {
-          expect(actual.children).toEqual(expected.children)
-          expect(actual.visited).toEqual(expected.visited)
-          expect(actual.childCount).toBe(expected.childCount)
-          expect(actual.childAt).toEqual(expected.childAt)
-          // 7.1 declares jsdocPropertyTags as an array of tags, but
-          // reading it there returns only the first tag; classic
-          // returns both, as declared.
-          expect(actual.direct).toEqual(expected.children)
-        }
+        expect(actual.children).toEqual(expected.children)
+        expect(actual.visited).toEqual(expected.visited)
+        expect(actual.childCount).toBe(expected.childCount)
+        expect(actual.childAt).toEqual(expected.childAt)
+        // 7.1 declares jsdocPropertyTags as an array of tags, but
+        // reading it there returns only the first tag; the other
+        // versions return both, as declared.
+        expect(actual.direct).toEqual(expected.children)
         expect(actual.classicName).toBeUndefined()
       }
     } finally {
@@ -287,15 +277,8 @@ describe.each(olderVersions)('TypeScript %s', (version) => {
       expect(expected.parameter).toHaveLength(2)
       expect(actual.parameter).toEqual(expected.parameter)
       expect(actual.parameter.flatMap((order) => order.forEach)).toContain('JSDocLink')
-      // #49: 7.0 returns only the first property tag of a type literal;
-      // that difference is not fixed here. The second typedef has a
-      // single name-first property tag, so both orders are still
-      // compared on 7.0.
       expect(expected.property).toHaveLength(3)
-      expect(actual.property).toHaveLength(version === '7.0' ? 2 : 3)
-      expect(actual.property).toEqual(
-        version === '7.0' ? [expected.property[0], expected.property[2]] : expected.property,
-      )
+      expect(actual.property).toEqual(expected.property)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -347,6 +330,57 @@ describe.each(olderVersions)('TypeScript %s', (version) => {
         'TypeReference',
       ])
       expect(summaryOf(version)).toEqual(expected)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('holds every tag of JSDoc type literals, from the first tag on', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tsb-jsdoc-type-literal-'))
+    try {
+      writeFileSync(
+        join(dir, 'jsdoc.js'),
+        [
+          '/** @typedef {Object} Point',
+          ' * @property {number} x',
+          ' * @property {{ deep: string }} y',
+          ' * @property z {number} */',
+          '/** @typedef {Object[]} Points',
+          ' * @property {number} x */',
+          '/** @typedef Unnamed',
+          ' * @type {Object}',
+          ' * @property {number} x */',
+          '/** @param {Object} options',
+          ' * @param {Object} options.inner',
+          ' * @param {number} options.inner.a',
+          ' * @param {number} options.inner.b',
+          ' * @param {string} options.c */',
+          'function f(options) {}',
+          '',
+        ].join('\n'),
+      )
+      const typeLiteralsOf = (version: string) => {
+        using api = new API({ cwd: dir, typescript: `typescript-${version}` })
+        using program = api.createProgram(['jsdoc.js'], { noLib: true, allowJs: true })
+        const found = new Map<string, readonly string[]>()
+        const visit = (node: Node) => {
+          if (node.kind === SyntaxKind.JSDocTypeLiteral) {
+            const children: string[] = []
+            node.forEachChild((child) => {
+              children.push(`${SyntaxKind[child.kind]} ${child.pos}-${child.end}`)
+            })
+            expect(node.getChildren()).toHaveLength(children.length)
+            found.set(`${node.pos}-${node.end}`, children)
+          }
+          for (const comment of node.jsDoc ?? []) visit(comment)
+          node.forEachChild(visit)
+        }
+        visit(program.getSourceFile('jsdoc.js') as SourceFile)
+        return found
+      }
+      const expected = typeLiteralsOf('7.1')
+      expect([...expected.values()].map((tags) => tags.length)).toContain(3)
+      expect(typeLiteralsOf(version)).toEqual(expected)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

@@ -20,6 +20,10 @@ export type UnstableAstModule = {
 
 type UnstableNode = ForeignNode & Readonly<Record<string, unknown>>
 
+type UnstableTypeLiteral = UnstableNode & {
+  forEachChild: (visit: (child: ForeignNode) => void) => void
+}
+
 type UnstableSourceFile = UnstableNode & {
   getLineStarts: () => readonly number[]
 }
@@ -72,11 +76,29 @@ export const createUnstableAst = (module: UnstableAstModule) => {
     }
   }
 
+  // 7.0 only gives the first tag of a type literal by name, while its `forEachChild` visits all.
+  const propertyTags = new WeakMap<ForeignNode, readonly ForeignNode[]>()
+  const propertyTagsOf = (typeLiteral: UnstableTypeLiteral) => {
+    const known = propertyTags.get(typeLiteral)
+    if (known !== undefined) return known
+    const tags: ForeignNode[] = []
+    typeLiteral.forEachChild((tag) => {
+      tags.push(tag)
+    })
+    const { pos, end } = typeLiteral
+    const list = Object.assign(tags, { pos, end, hasTrailingComma: false })
+    propertyTags.set(typeLiteral, list)
+    return list
+  }
+
   const ast = createForeignAst({
     kindOf: (node) => syntaxKindOf(node.kind),
     posOf: (node) => node.pos,
     nodeFlagsOf: (node) => nodeFlagsOf(node.flags),
-    childOf: (node, _kind, property) => (node as UnstableNode)[property],
+    childOf: (node, kind, property) =>
+      kind === SyntaxKind.JSDocTypeLiteral && property === 'jsdocPropertyTags'
+        ? propertyTagsOf(node as UnstableTypeLiteral)
+        : (node as UnstableNode)[property],
     dataOf,
     sourceFile: {
       fileName: (sourceFile) => (sourceFile as UnstableNode).fileName as string,
