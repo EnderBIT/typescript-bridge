@@ -18,6 +18,8 @@ import type {
 } from '../program'
 import { type ProgramRequest, programRequests } from '../programRequests'
 import { rejectedOptionsError, wrongOptionType } from '../rejectedOptionsError'
+import type { CreateSourceFileOptions, RetainedSourceFile } from '../retainedSourceFile'
+import type { ScriptKind } from '../typescript71/enums/scriptKind.js'
 import { unhonoredApproximations } from '../unhonoredApproximations'
 
 /** The members of `typescript/sync` (TypeScript 7.1 and later) that the native backend uses. */
@@ -26,6 +28,11 @@ export type NativeTypeScript = {
     cwd: string
   }) => {
     createProgram: (rootFiles: readonly DocumentIdentifier[], options: CompilerOptions) => Program
+    createSourceFile: (
+      fileName: string,
+      sourceText: string,
+      options: CreateSourceFileOptions,
+    ) => RetainedSourceFile
     parseConfigFile: (file: DocumentIdentifier) => ParsedCommandLine
     parseJsonConfigFileContent: (
       json: unknown,
@@ -155,6 +162,8 @@ export const createNativeBackend = (
 
   return {
     createProgram,
+    createSourceFile: (fileName: string, sourceText: string, scriptKind: ScriptKind) =>
+      api.createSourceFile(fileName, sourceText, { scriptKind }),
     getCanonicalFileName: (fileName: string) => {
       startCompiler()
       return api.getCanonicalFileName(fileName)

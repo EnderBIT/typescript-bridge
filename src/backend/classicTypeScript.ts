@@ -37,6 +37,13 @@ export type ClassicTypeScript = ClassicAstTypeScript &
       readFile: ClassicSystem['readFile'],
     ) => ClassicReadConfigFileResult
     parseConfigFileTextToJson: (fileName: string, jsonText: string) => ClassicReadConfigFileResult
+    createSourceFile: (
+      fileName: string,
+      sourceText: string,
+      languageVersion: number,
+      setParentNodes: boolean,
+      scriptKind: number,
+    ) => ClassicSourceFile
     parseJsonText: (fileName: string, sourceText: string) => ClassicSourceFile
     bindSourceFile: (sourceFile: ClassicSourceFile, options: ClassicCompilerOptions) => void
     parseJsonSourceFileConfigFileContent: (
@@ -95,6 +102,8 @@ export type ClassicCompilerHost = {
   ) => ClassicSourceFile | undefined
   getDefaultLibFileName: (options: ClassicCompilerOptions) => string
   getDefaultLibLocation?: () => string
+  fileExists: (fileName: string) => boolean
+  directoryExists?: (directoryName: string) => boolean
 }
 
 /** Only the key is used: it names the options TypeScript itself shares a source file over. */

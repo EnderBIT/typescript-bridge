@@ -12,6 +12,7 @@ import type {
   ReadConfigFileResponse,
 } from './program'
 import { type ProgramRequest, programRequests } from './programRequests'
+import type { CreateSourceFileOptions, RetainedSourceFile } from './retainedSourceFile'
 
 // Node.js before 18.18 has no `Symbol.asyncDispose`; see disposeSymbol.ts.
 const asyncDisposeSymbol: typeof Symbol.asyncDispose =
@@ -109,6 +110,17 @@ const toAsyncProgram = (program: Program): AsyncProgram => {
   return asyncProgram
 }
 
+/** A source file that belongs to no program; see the synchronous `RetainedSourceFile`. */
+export type AsyncRetainedSourceFile = Pick<RetainedSourceFile, 'sourceFile'> & {
+  dispose: () => Promise<void>
+  [asyncDisposeSymbol]: () => Promise<void>
+}
+
+const toAsyncRetained = (retained: RetainedSourceFile): AsyncRetainedSourceFile => {
+  const dispose = async () => retained.dispose()
+  return { sourceFile: retained.sourceFile, dispose, [asyncDisposeSymbol]: dispose }
+}
+
 /**
  * Entry point of the asynchronous API, shaped like TypeScript 7.1's `API` from
  * `typescript/async`, and running on whichever TypeScript between 4.9 and 7.x is installed.
@@ -181,6 +193,22 @@ export class API {
     const asyncProgram = toAsyncProgram(program)
     this.programs.set(asyncProgram, program)
     return asyncProgram
+  }
+
+  /** Parses text into a syntax tree as the synchronous `API.createSourceFile` does. */
+  async createSourceFile(
+    fileName: string,
+    sourceText: string,
+    options?: CreateSourceFileOptions,
+  ): Promise<AsyncRetainedSourceFile> {
+    return toAsyncRetained(this.api.createSourceFile(fileName, sourceText, options))
+  }
+
+  async createSourceFileFromFile(
+    file: DocumentIdentifier,
+    options?: CreateSourceFileOptions,
+  ): Promise<AsyncRetainedSourceFile> {
+    return toAsyncRetained(this.api.createSourceFileFromFile(file, options))
   }
 
   async parseConfigFile(file: DocumentIdentifier): Promise<ParsedCommandLine> {

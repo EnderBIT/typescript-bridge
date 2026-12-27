@@ -22,7 +22,10 @@ import type {
   Program,
   ReadConfigFileResponse,
 } from './program'
+import { readSourceText } from './readSourceText'
+import type { CreateSourceFileOptions, RetainedSourceFile } from './retainedSourceFile'
 import { toFileName } from './toFileName'
+import { ScriptKind } from './typescript71/enums/scriptKind.js'
 
 export type APIOptions = {
   /** Directory that relative file names resolve against. Defaults to `process.cwd()`. */
@@ -189,6 +192,43 @@ export class API {
     }
     this.approximations.set(program, approximations)
     return program
+  }
+
+  /**
+   * Parses text into TypeScript 7.1's syntax tree without creating a program. The file need not
+   * exist. Its name decides how the text is parsed, unless `scriptKind` does.
+   *
+   * @example
+   * using file = api.createSourceFile('button.tsx', 'export const Button = () => <button />')
+   * for (const statement of file.sourceFile.statements) console.log(statement.getText())
+   *
+   * @throws {TypeError} When the file name is empty or `scriptKind` is not in its enum.
+   */
+  createSourceFile(
+    fileName: string,
+    sourceText: string,
+    options: CreateSourceFileOptions = {},
+  ): RetainedSourceFile {
+    this.guard.ensureAlive()
+    const { scriptKind = ScriptKind.Unknown } = options
+    if (fileName === '') throw new TypeError('fileName must not be empty')
+    if (ScriptKind[scriptKind] === undefined)
+      throw new TypeError(`invalid scriptKind ${scriptKind}`)
+    return this.backend.createSourceFile(
+      toFileName(fileName, this.currentDirectory),
+      sourceText.replace(/^\uFEFF/, ''),
+      scriptKind,
+    )
+  }
+
+  /** Reads a file and parses it as `createSourceFile` does. Throws when it cannot be read. */
+  createSourceFileFromFile(
+    file: DocumentIdentifier,
+    options?: CreateSourceFileOptions,
+  ): RetainedSourceFile {
+    this.guard.ensureAlive()
+    const fileName = toFileName(file, this.currentDirectory)
+    return this.createSourceFile(fileName, readSourceText(fileName), options)
   }
 
   /** Reads and parses a tsconfig file with the installed TypeScript's own rules. */

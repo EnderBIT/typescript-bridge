@@ -91,6 +91,10 @@ export const createUnstableAst = (module: UnstableAstModule) => {
     return list
   }
 
+  const names = new WeakMap<ForeignNode, { fileName: string; path: string }>()
+  const nameOf = (sourceFile: ForeignNode) =>
+    names.get(sourceFile) ?? (sourceFile as ForeignNode & { fileName: string; path: string })
+
   const ast = createForeignAst({
     kindOf: (node) => syntaxKindOf(node.kind),
     posOf: (node) => node.pos,
@@ -101,8 +105,8 @@ export const createUnstableAst = (module: UnstableAstModule) => {
         : (node as UnstableNode)[property],
     dataOf,
     sourceFile: {
-      fileName: (sourceFile) => (sourceFile as UnstableNode).fileName as string,
-      path: (sourceFile) => (sourceFile as UnstableNode).path as string,
+      fileName: (sourceFile) => nameOf(sourceFile).fileName,
+      path: (sourceFile) => nameOf(sourceFile).path,
       text: (sourceFile) => (sourceFile as UnstableNode).text as string,
       languageVariant: (sourceFile) =>
         languageVariantOf((sourceFile as UnstableNode).languageVariant as number),
@@ -114,7 +118,12 @@ export const createUnstableAst = (module: UnstableAstModule) => {
       getLineStarts: (sourceFile) => (sourceFile as UnstableSourceFile).getLineStarts(),
     },
   })
-  return { ...ast, syntaxKindOf, foreignSyntaxKindOf }
+  /** Presents a source file under another name than the one it was parsed with. */
+  const wrapSourceFileAs = (sourceFile: ForeignNode, fileName: string, path: string) => {
+    names.set(sourceFile, { fileName, path })
+    return ast.wrapSourceFile(sourceFile)
+  }
+  return { ...ast, wrapSourceFileAs, syntaxKindOf, foreignSyntaxKindOf }
 }
 
 export type UnstableAst = ReturnType<typeof createUnstableAst>

@@ -70,8 +70,6 @@ it('lists the members of TypeScript 7.1 that the bridge lacks', () => {
     | 'debug'
     | 'getSymbol'
     | 'batch'
-    | 'createSourceFile'
-    | 'createSourceFileFromFile'
     | 'retainSourceFile'
     | 'transpileModule'
     | 'transpileModuleFromFile'
